@@ -20,7 +20,8 @@ permissions:
 
 env:
   FFMPEG_BRANCH: "9.0"        # BtbN release-branch build (LGPL, shared)
-  GIFSICLE_VERSION: "1.97"    # eternallybored.org Windows build
+  GIFSICLE_VERSION: "1.100"   # compiled from the lcdf.org source; update the hash too
+  GIFSICLE_SHA256: "abc59ee738c8c09d97a5b5e473d00cb43316dbe4af941c4c2840e32ca01df386"
   PYTHON_VERSION: "3.14.10"   # python.org embeddable package
 
 jobs:
@@ -65,10 +66,10 @@ jobs:
           curl -sSfL -o "out/ffmpeg-source-${FF_DESCRIBE}.tar.gz" \
             "https://github.com/FFmpeg/FFmpeg/archive/${FF_SHA}.tar.gz"
 
-          curl -sSfL -o dl/gifsicle/gifsicle.zip \
-            "https://eternallybored.org/misc/gifsicle/releases/gifsicle-${GIFSICLE_VERSION}-win64.zip"
           curl -sSfL -o "out/gifsicle-${GIFSICLE_VERSION}.tar.gz" \
             "https://www.lcdf.org/gifsicle/gifsicle-${GIFSICLE_VERSION}.tar.gz"
+          echo "${GIFSICLE_SHA256}  out/gifsicle-${GIFSICLE_VERSION}.tar.gz" | sha256sum -c -
+          tar xzf "out/gifsicle-${GIFSICLE_VERSION}.tar.gz" -C dl/gifsicle --strip-components=1
 
           curl -sSfL -o dl/python/python.zip \
             "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-embed-amd64.zip"
@@ -77,6 +78,15 @@ jobs:
             echo "FF_RELEASE=$FF_RELEASE"; echo "FF_ASSET=$FF_ASSET"
             echo "FF_DESCRIBE=$FF_DESCRIBE"; echo "FF_SHA=$FF_SHA"
           } >> "$GITHUB_ENV"
+
+      - name: Build gifsicle
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cd dl\gifsicle\src || exit /b 1
+          nmake /nologo -f Makefile.w32 gifsicle.exe || exit /b 1
+          .\gifsicle.exe --version
 
       - name: Assemble package
         run: |
@@ -92,9 +102,8 @@ jobs:
           cp "$ffdir"bin/*.dll "$ffdir"bin/ffmpeg.exe "$ffdir"bin/ffprobe.exe "$P/bin/ffmpeg/"
           cp "$ffdir"LICENSE.txt "$P/bin/ffmpeg/LICENSE.txt"
 
-          7z x -y -odl/gifsicle dl/gifsicle/gifsicle.zip > /dev/null
-          cp "$(find dl/gifsicle -name gifsicle.exe | head -1)" "$P/bin/gifsicle/"
-          cp "$(find dl/gifsicle -name COPYING | head -1)" "$P/bin/gifsicle/COPYING"
+          cp dl/gifsicle/src/gifsicle.exe "$P/bin/gifsicle/"
+          cp dl/gifsicle/COPYING "$P/bin/gifsicle/COPYING"
 
           7z x -y -o"$P/bin/python" dl/python/python.zip > /dev/null
 
@@ -116,8 +125,8 @@ jobs:
           - FFmpeg is a trademark of Fabrice Bellard. https://ffmpeg.org/
 
           ## Gifsicle (bin/gifsicle/)
-          - Version: ${GIFSICLE_VERSION}, Windows build from https://eternallybored.org/misc/gifsicle/
-          - Copyright (C) 1997-2025 Eddie Kohler
+          - Version: ${GIFSICLE_VERSION}, compiled from the unmodified source with Visual C++ (src/Makefile.w32)
+          - Copyright (C) 1997-2026 Eddie Kohler
           - License: GNU GPL v2 only (bin/gifsicle/COPYING)
           - Source code: attached to this release as gifsicle-${GIFSICLE_VERSION}.tar.gz,
             also at https://www.lcdf.org/gifsicle/
