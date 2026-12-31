@@ -25,7 +25,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 BIN = Path(__file__).resolve().parent / "bin"
 
