@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 env:
-  FFMPEG_BRANCH: "9.0"        # BtbN release-branch build (LGPL, shared)
+  FFMPEG_BRANCH: "9.1"        # BtbN release-branch build (LGPL, shared)
   GIFSICLE_VERSION: "1.100"   # compiled from the lcdf.org source; update the hash too
   GIFSICLE_SHA256: "abc59ee738c8c09d97a5b5e473d00cb43316dbe4af941c4c2840e32ca01df386"
   PYTHON_VERSION: "3.14.10"   # python.org embeddable package
@@ -59,6 +59,11 @@ jobs:
             | grep -m1 -E " ffmpeg-n${br}[.0-9]*-[0-9]+-g[0-9a-f]+-win64-lgpl-shared-${br}\.zip$" || true)
           [ -n "$FF_LINE" ] || { echo "no matching BtbN build found"; exit 1; }
           read -r FF_RELEASE FF_ASSET <<< "$FF_LINE"
+          # BtbN stops building a branch once a newer one is out, leaving only old
+          # month-end builds. Fail instead of silently bundling one of those.
+          FF_DATE=$(echo "$FF_RELEASE" | cut -d- -f2-4)
+          FF_AGE=$(( ($(date +%s) - $(date -d "$FF_DATE" +%s)) / 86400 ))
+          [ "$FF_AGE" -le 14 ] || { echo "newest $FFMPEG_BRANCH build is $FF_AGE days old ($FF_RELEASE); update FFMPEG_BRANCH"; exit 1; }
           FF_DESCRIBE=$(echo "$FF_ASSET" | sed -E 's/^ffmpeg-(n[^-]+-[0-9]+-g[0-9a-f]+)-.*/\1/')
           FF_SHA=$(gh api "repos/FFmpeg/FFmpeg/commits/${FF_DESCRIBE##*-g}" --jq .sha)
           echo "ffmpeg: $FF_RELEASE / $FF_ASSET ($FF_SHA)"
